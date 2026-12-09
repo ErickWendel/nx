@@ -1741,6 +1741,8 @@ export declare function notifyTaskOutputs(taskId: string, outputs: Array<string>
 /** Stripped version of the NxJson interface for use in rust */
 export interface NxJson {
   namedInputs?: Record<string, Array<InputsInput | string | FileSetInput | RuntimeInput | EnvironmentInput | ExternalDependenciesInput | DepsOutputsInput | WorkingDirectoryInput | JsonInput>>
+  /** As written, which `resolve_max_cache_size` reads */
+  maxCacheSize?: string
 }
 
 export interface NxWorkspaceFiles {
@@ -1768,11 +1770,6 @@ export interface NxWorkspaceFilesExternals {
  */
 export declare function openUrl(url: string): boolean
 
-/** The parts of nx.json the orchestrator reads */
-export interface OrchestratorNxJson {
-  maxCacheSize?: string | number
-}
-
 export interface OrchestratorOptions {
   /** Something in JS listens for task pids, in `task_io` */
   notifyTaskPids: boolean
@@ -1781,7 +1778,7 @@ export interface OrchestratorOptions {
   workspaceRoot: string
   /** `cacheDir` */
   cacheDirectory: string
-  nxJson: OrchestratorNxJson
+  nxJson: NxJson
   lifeCycles: LifeCyclesOptions
   /** `process.execPath` */
   execPath: string
