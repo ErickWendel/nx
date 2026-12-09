@@ -1,11 +1,7 @@
-import * as devkit from '@nx/devkit';
-import {
-  formatFiles,
-  readJson,
-  readJsonFile,
-  type NxJsonConfiguration,
-  type Tree,
-} from '@nx/devkit';
+import * as devkit from '@nx/devkit/workspace';
+import { formatFiles, readJson, type Tree } from '@nx/devkit/generators';
+import { logger, readJsonFile } from '@nx/devkit/utils';
+import { type NxJsonConfiguration } from '@nx/devkit/workspace';
 import { createTree } from '@nx/devkit/testing';
 import Ajv from 'ajv';
 import { Preset } from '../utils/presets';
@@ -121,7 +117,7 @@ describe('@nx/workspace:generateWorkspaceFiles', () => {
       connectToNxCloud.mockRejectedValueOnce(
         Object.assign(new Error(message), { code: 'NX_CLOUD_LOGIN_REQUIRED' })
       );
-      const warn = vi.spyOn(devkit.logger, 'warn').mockImplementation(() => {});
+      const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {});
 
       await generateWorkspaceFiles(tree, {
         name: 'proj',
