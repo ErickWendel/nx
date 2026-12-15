@@ -49,4 +49,6 @@ mod metrics;
 #[cfg(not(target_arch = "wasm32"))]
 mod pseudo_terminal;
 #[cfg(not(target_arch = "wasm32"))]
+mod telemetry;
+#[cfg(not(target_arch = "wasm32"))]
 mod tui;
