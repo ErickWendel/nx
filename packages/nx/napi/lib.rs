@@ -1,6 +1,7 @@
 #[macro_use]
 extern crate napi_derive;
 
+pub mod affected;
 pub mod project_graph;
 pub mod tasks;
 pub mod ultracache;
