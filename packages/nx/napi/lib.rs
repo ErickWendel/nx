@@ -42,8 +42,6 @@ fn register_jemalloc_fork_handlers() {
     }
 }
 
-pub use nx_core as native;
-
 pub mod affected;
 pub mod cache;
 #[cfg(not(target_arch = "wasm32"))]
