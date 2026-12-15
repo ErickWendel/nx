@@ -45,12 +45,17 @@ fn register_jemalloc_fork_handlers() {
 pub use nx_core as native;
 
 pub mod cache;
+pub mod daemon_environment;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod db;
 pub mod glob;
 pub mod hasher;
+pub mod logger;
+pub mod metadata;
+pub mod profiler;
 pub mod utils;
 pub mod walker;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod watch;
 pub mod workspace;
+pub mod worktree;
