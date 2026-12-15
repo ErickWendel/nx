@@ -84,7 +84,7 @@ pub struct PluginWorkerOutput {
 }
 
 /// Held weakly: a worker's callbacks must not keep the host process alive.
-type Weak<T> = ThreadsafeFunction<T, Unknown<'static>, T, Status, false, true>;
+pub(crate) type Weak<T> = ThreadsafeFunction<T, Unknown<'static>, T, Status, false, true>;
 
 #[napi]
 pub struct NativePluginWorkerHost {
@@ -102,7 +102,7 @@ impl NativePluginWorkerHost {
     /// The environment is read here, on the JS thread.
     #[napi(constructor)]
     pub fn new(
-        mut options: NativePluginWorkerHostOptions,
+        options: NativePluginWorkerHostOptions,
         #[napi(ts_arg_type = "(log: PluginWorkerLog) => void")] on_log: Option<
             Weak<PluginWorkerLog>,
         >,
@@ -111,72 +111,12 @@ impl NativePluginWorkerHost {
         >,
         #[napi(ts_arg_type = "(pid: number) => void")] on_spawned: Option<Weak<u32>>,
     ) -> Self {
-        let spawn_env = std::mem::take(&mut options.worker.env);
-        let no_timeouts = env_is_true("NX_PLUGIN_NO_TIMEOUTS");
-        let hooks = PluginHostHooks {
-            on_log: on_log.map(|callback| {
-                Arc::new(move |level, message| {
-                    let level: &str = match level {
-                        crate::native::daemon::messages::EmitLogLevel::Log => "log",
-                        crate::native::daemon::messages::EmitLogLevel::Warn => "warn",
-                        crate::native::daemon::messages::EmitLogLevel::Error => "error",
-                    };
-                    callback.call(
-                        PluginWorkerLog {
-                            level: level.into(),
-                            message,
-                        },
-                        ThreadsafeFunctionCallMode::NonBlocking,
-                    );
-                }) as LogHandler
-            }),
-            on_output: on_output.map(|callback| {
-                Arc::new(move |stream, chunk: Vec<u8>| {
-                    let stream = match stream {
-                        OutputStream::Stdout => "stdout",
-                        OutputStream::Stderr => "stderr",
-                    };
-                    callback.call(
-                        PluginWorkerOutput {
-                            stream: stream.into(),
-                            chunk: chunk.into(),
-                        },
-                        ThreadsafeFunctionCallMode::NonBlocking,
-                    );
-                }) as OutputHandler
-            }),
-            on_spawned: on_spawned.map(|callback| {
-                Arc::new(move |pid| {
-                    callback.call(pid, ThreadsafeFunctionCallMode::NonBlocking);
-                }) as SpawnedHandler
-            }),
-        };
-        let worker = WorkerTemplate {
-            program: options.worker.program,
-            args: options.worker.args,
-            socket_arg: options.worker.socket_arg as usize,
-            cwd: options.worker.cwd.into(),
-        };
-        let workspace_root = options.workspace_root.clone();
-        let options = PluginHostOptions {
-            name: options.name,
-            plugin: options.plugin.0,
-            root: options.root,
-            plugin_path: options.plugin_path,
-            should_register_ts_transpiler: options.should_register_ts_transpiler,
-            workspace_root: options.workspace_root,
-            message_timeout: if no_timeouts {
-                NO_TIMEOUT
-            } else {
-                MESSAGE_TIMEOUT
-            },
-            max_message_size: max_message_size(),
-            shutdown_grace: SHUTDOWN_GRACE,
-            worker,
-            socket_path: Arc::new(move || plugin_socket_path(&workspace_root, socket_id())),
-        };
         Self {
-            host: PluginHost::new(options, hooks, spawn_env),
+            host: host_from_options(
+                options,
+                host_hooks(on_log, on_output, on_spawned),
+                HostLimits::from_env(),
+            ),
         }
     }
 
@@ -385,4 +325,101 @@ unsafe fn host_error(env: napi::sys::napi_env, error: &PluginHostError) -> Resul
     Ok(napi::Error::from(unsafe {
         Unknown::from_napi_value(env, js_error)?
     }))
+}
+
+/// The hooks a host reports a worker's logs, output and spawns through.
+pub(crate) fn host_hooks(
+    on_log: Option<Weak<PluginWorkerLog>>,
+    on_output: Option<Weak<PluginWorkerOutput>>,
+    on_spawned: Option<Weak<u32>>,
+) -> PluginHostHooks {
+    PluginHostHooks {
+        on_log: on_log.map(|callback| {
+            Arc::new(move |level, message| {
+                let level: &str = match level {
+                    crate::native::daemon::messages::EmitLogLevel::Log => "log",
+                    crate::native::daemon::messages::EmitLogLevel::Warn => "warn",
+                    crate::native::daemon::messages::EmitLogLevel::Error => "error",
+                };
+                callback.call(
+                    PluginWorkerLog {
+                        level: level.into(),
+                        message,
+                    },
+                    ThreadsafeFunctionCallMode::NonBlocking,
+                );
+            }) as LogHandler
+        }),
+        on_output: on_output.map(|callback| {
+            Arc::new(move |stream, chunk: Vec<u8>| {
+                let stream = match stream {
+                    OutputStream::Stdout => "stdout",
+                    OutputStream::Stderr => "stderr",
+                };
+                callback.call(
+                    PluginWorkerOutput {
+                        stream: stream.into(),
+                        chunk: chunk.into(),
+                    },
+                    ThreadsafeFunctionCallMode::NonBlocking,
+                );
+            }) as OutputHandler
+        }),
+        on_spawned: on_spawned.map(|callback| {
+            Arc::new(move |pid| {
+                callback.call(pid, ThreadsafeFunctionCallMode::NonBlocking);
+            }) as SpawnedHandler
+        }),
+    }
+}
+
+/// The limits a host enforces, read from the environment on the JS thread.
+#[derive(Clone, Copy, Debug)]
+pub struct HostLimits {
+    no_timeouts: bool,
+    max_message_size: Option<u64>,
+}
+
+impl HostLimits {
+    pub fn from_env() -> Self {
+        Self {
+            no_timeouts: env_is_true("NX_PLUGIN_NO_TIMEOUTS"),
+            max_message_size: max_message_size(),
+        }
+    }
+}
+
+/// A host for one plugin.
+pub(crate) fn host_from_options(
+    mut options: NativePluginWorkerHostOptions,
+    hooks: PluginHostHooks,
+    limits: HostLimits,
+) -> PluginHost {
+    let spawn_env = std::mem::take(&mut options.worker.env);
+    let no_timeouts = limits.no_timeouts;
+    let worker = WorkerTemplate {
+        program: options.worker.program,
+        args: options.worker.args,
+        socket_arg: options.worker.socket_arg as usize,
+        cwd: options.worker.cwd.into(),
+    };
+    let workspace_root = options.workspace_root.clone();
+    let options = PluginHostOptions {
+        name: options.name,
+        plugin: options.plugin.0,
+        root: options.root,
+        plugin_path: options.plugin_path,
+        should_register_ts_transpiler: options.should_register_ts_transpiler,
+        workspace_root: options.workspace_root,
+        message_timeout: if no_timeouts {
+            NO_TIMEOUT
+        } else {
+            MESSAGE_TIMEOUT
+        },
+        max_message_size: limits.max_message_size,
+        shutdown_grace: SHUTDOWN_GRACE,
+        worker,
+        socket_path: Arc::new(move || plugin_socket_path(&workspace_root, socket_id())),
+    };
+    PluginHost::new(options, hooks, spawn_env)
 }
