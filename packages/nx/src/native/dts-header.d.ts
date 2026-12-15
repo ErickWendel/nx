@@ -38,3 +38,14 @@ export declare function expandFilesInput(
   globs: Array<string>,
   projectRoots?: Array<string> | undefined | null
 ): Array<string>;
+interface NativeFileMapCache {
+  readonly __brand: unique symbol;
+}
+
+interface NativeGraphState {
+  readonly __brand: unique symbol;
+}
+
+interface NativeGraphOutput {
+  readonly __brand: unique symbol;
+}

@@ -7,7 +7,7 @@ use crate::tasks::plan::{Plan, PlanBuilder};
 use crate::tasks::types::{CwdMode, HashInstruction, JsonFileSetInput, Task, TaskGraph};
 use crate::tasks::utils;
 use crate::types::Input;
-use crate::utils::{find_matching_projects, find_unmatched_patterns};
+use crate::utils::{MatchRules, find_matching_projects, find_unmatched_patterns};
 use itertools::Itertools;
 use std::collections::HashMap;
 use std::sync::{Arc, OnceLock};
@@ -506,7 +506,8 @@ impl HashPlanner {
             if *always_input {
                 self.ensure_every_pattern_matches(&task.id, input, projects)?;
             }
-            let projects = find_matching_projects(projects, &self.project_graph)?;
+            let projects =
+                find_matching_projects(projects, self.project_graph.as_ref(), MatchRules::Hasher)?;
             for project in projects {
                 if *dependencies {
                     // Resolved as the project's own `^input`. The propagated input never

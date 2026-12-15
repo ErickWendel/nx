@@ -38,6 +38,17 @@ export declare function expandFilesInput(
   globs: Array<string>,
   projectRoots?: Array<string> | undefined | null
 ): Array<string>;
+interface NativeFileMapCache {
+  readonly __brand: unique symbol;
+}
+
+interface NativeGraphState {
+  readonly __brand: unique symbol;
+}
+
+interface NativeGraphOutput {
+  readonly __brand: unique symbol;
+}
 
 export declare class ExternalObject<T> {
   readonly '': {
@@ -169,6 +180,12 @@ export declare class ImportResult {
 export declare class LogMatcher {
   constructor(patterns: Array<string>)
   feed(chunk: string): boolean
+}
+
+export declare class NativeCreateNodesPrefetch {
+  static start(host: NativePluginWorkerHost, configFiles: Array<string>, nxJson: import('../config/nx-json').NxJsonConfiguration, workspaceRoot: string): NativeCreateNodesPrefetch
+  /** Closes the graph session the call opened, once the call settles. */
+  release(): void
 }
 
 export declare class NativeDaemonClient {
@@ -513,6 +530,42 @@ export declare class UltracacheConfigurationStore {
 
 export declare class WorkspaceContext {
   /**
+   * Sets up the graph engine. Plugin hosts start on the first build; the
+   * environment they read is captured here, on the JS thread.
+   */
+  configureProjectGraph(readInputs: () => Promise<import('../project-graph/build-project-graph-native').NativeProjectGraphBuildInput>, resolvePlugins: (resolution: { plugins: import('../config/nx-json').PluginConfiguration[]; projects: Record<string, import('../config/workspace-json-project-json').ProjectConfiguration> | null }) => Promise<ResolvedPlugin[]>, resolveExecutors: (lookup: { executors: string[]; projects: Record<string, import('../config/workspace-json-project-json').ProjectConfiguration> }) => Promise<Record<string, boolean>>, onLog?: (log: PluginWorkerLog) => void, onOutput?: (output: PluginWorkerOutput) => void, onSpawned?: (worker: SpawnedPluginWorker) => void): void
+  /**
+   * Builds the graph from this context's files, updating the last build
+   * without errors from the files changed since. A context's first build
+   * reads the file map cache at `fileMapCachePath`, when given;
+   * `onPluginsReady` hears which plugins the build runs before any hook
+   * does, and `onHookSettled` each hook's end.
+   */
+  buildProjectGraph(fileMapCachePath?: string | undefined | null, onPluginsReady?: (plugins: GraphPluginInfo[]) => void, onHookSettled?: (settled: GraphHookSettled) => void): Promise<NativeProjectGraphBuild>
+  /**
+   * Rebuilds the graph whenever this context's files change, reporting
+   * each change and each rebuild to `onStatus`. The first build reads the
+   * file map cache at `fileMapCachePath`, when given.
+   */
+  watchProjectGraph(fileMapCachePath: string | undefined | null, onStatus: (status: ProjectGraphStatus) => void): void
+  /**
+   * The watched graph for the files as of now, once it is rebuilt; without
+   * its build when that is `knownRevision`.
+   */
+  projectGraph(knownRevision?: number | undefined | null): Promise<ProjectGraphRevision>
+  /**
+   * The generation of the files the watched graph is being built for:
+   * bumped by every change, and reached by `projectGraph`.
+   */
+  projectGraphGeneration(): number
+  /**
+   * Marks the watched graph stale for a change outside the files, such as
+   * the environment plugins run in.
+   */
+  invalidateProjectGraph(): void
+  /** Stops the engine's recompute and plugin workers. */
+  disposeProjectGraph(): void
+  /**
    * No disk-backed walk enters the workspace data directory or the Nx
    * cache directory, given as absolute paths.
    */
@@ -567,7 +620,7 @@ export declare class WorkspaceContext {
   /**
    * Applies changes a caller learned of on its own. Waits through a walk in
    * progress so the answer reflects them. Returns what really changed; the
-   * batch is not published to subscribers.
+   * batch is not published to subscribers, only told to the observer.
    */
   incrementalUpdate(updatedFiles: Array<string>, deletedFiles: Array<string>): ChangeBatch
   updateProjectFiles(projectRootMappings: Record<string, string>, projectFiles: ExternalObject<Record<string, Array<FileData>>>, globalFiles: ExternalObject<Array<FileData>>, updatedFiles: Record<string, string>, deletedFiles: Array<string>): UpdatedWorkspaceFiles
@@ -750,6 +803,13 @@ export declare const enum BatchStatus {
   Failure = 'Failure',
 }
 
+/**
+ * Builds the project graph from the plugins up: createNodes, merging
+ * project configurations, workspace files and assembly, with every plugin
+ * hosted by the Rust plugin host. `hosts[i]` serves `plugins[i]`.
+ */
+export declare function buildProjectGraphNative(input: import('../project-graph/build-project-graph-native').NativeProjectGraphBuildInput, context: WorkspaceContext, hosts: Array<NativePluginWorkerHost | undefined | null>, plugins: Array<NativeGraphPlugin>, prefetches: Array<NativeCreateNodesPrefetch | undefined | null>, previous: ExternalObject<NativeGraphState> | null, changes: NativeFileChanges | undefined | null, previousCache: ExternalObject<NativeFileMapCache> | null, resolveExecutors: (lookup: { executors: string[]; projects: Record<string, import('../config/workspace-json-project-json').ProjectConfiguration> }) => Promise<Record<string, boolean>>, onHookSettled?: (settled: GraphHookSettled) => void): Promise<NativeProjectGraphBuild>
+
 /** What `put` copied into the cache. */
 export interface CachedOutputs {
   /** The output entries that exist, as `expand_outputs` finds them. */
@@ -843,6 +903,12 @@ export interface CreateNodesPayload {
   configFiles: Array<string>
   context: import('../project-graph/plugins/public-api').CreateNodesContext
 }
+
+/**
+ * A core plugin's createNodes, for JS callers. Unknown plugins answer
+ * nothing.
+ */
+export declare function createNodesWithNativeCorePlugin(plugin: string, configFiles: Array<string>, workspaceRoot: string, nxJson: import('../config/nx-json').NxJsonConfiguration, packageJson: import('../project-graph/plugins/native-core-plugins').PackageJsonEnvironment): NativeCorePluginOutcome
 
 /** `daemon_env` over `process.env`. */
 export declare function daemonEnv(env: NodeJS.ProcessEnv): Record<string, string>
@@ -1225,6 +1291,26 @@ export declare function getUltracacheDeferredTaskIds(configurations: UltracacheC
 /** The eligibility report, for the run summary and the skipped task report. */
 export declare function getUltracacheReport(configurations: UltracacheConfigurations, tasks: Record<string, TaskUltracacheSettings | null>, options?: UltracacheEligibilityOptions | undefined | null): UltracacheReport
 
+export interface GraphHookSettled {
+  /** `createNodes`, `createDependencies` or `createMetadata`. */
+  hook: string
+  plugin: string
+  durationMs: number
+}
+
+/**
+ * A plugin a build is about to run: its name and the capabilities its
+ * worker reported.
+ */
+export interface GraphPluginInfo {
+  name: string
+  createNodesPattern?: string
+  hasCreateDependencies: boolean
+  hasCreateMetadata: boolean
+  hasPreTasksExecution: boolean
+  hasPostTasksExecution: boolean
+}
+
 /**
  * Group information - union of different process group types
  * Use group_type to discriminate which optional fields are present
@@ -1455,6 +1541,12 @@ export interface MetricsUpdate {
   metadata: Metadata
 }
 
+export interface NativeCorePluginOutcome {
+  results: Array<[string, import('../project-graph/plugins/public-api').CreateNodesResult]>
+  /** `[file, message]` for each file that failed. */
+  errors: Array<Array<string>>
+}
+
 export interface NativeDaemonClientOptions {
   workspaceRoot: string
   nxVersion: string
@@ -1490,6 +1582,39 @@ export interface NativeDaemonSubscriptionEvent {
  */
 export declare function nativeExperimentEnabled(): boolean
 
+/** Files changed since the build whose state is passed along. */
+export interface NativeFileChanges {
+  updatedFiles: Record<string, string>
+  deletedFiles: Array<string>
+}
+
+export interface NativeGraphCachePaths {
+  projectGraph: string
+  sourceMaps: string
+  fileMap: string
+}
+
+/** A plugin as the graph build calls it, besides its host. */
+export interface NativeGraphPlugin {
+  name: string
+  /** Its position in nx.json `plugins`; unset for default plugins. */
+  index?: number
+  /** Default plugins merge after nx.json's plugins and target defaults. */
+  isDefault: boolean
+  /**
+   * The config files its createNodes pattern matched; unset when it has
+   * no createNodes.
+   */
+  createNodesFiles?: Array<string>
+  /**
+   * Results computed earlier for those files, which stand in for running
+   * createNodes again.
+   */
+  heldCreateNodes?: Array<readonly [plugin: string, file: string, result: import('../project-graph/plugins/public-api').CreateNodesResult]>
+  hasCreateDependencies: boolean
+  hasCreateMetadata: boolean
+}
+
 /** What `hashTasks` and `hashTasksUpfront` send. */
 export interface NativeHashTasksRequest {
   runnerOptions: any
@@ -1510,6 +1635,30 @@ export interface NativePluginWorkerHostOptions {
   shouldRegisterTSTranspiler: boolean
   workspaceRoot: string
   worker: PluginWorkerTemplate
+}
+
+export interface NativeProjectGraphBuild {
+  projectGraph: import('../config/project-graph').ProjectGraph
+  /**
+   * The source maps and serialized graph, for `readNativeSourceMaps`,
+   * `serializeNativeGraph` and `writeNativeGraphCache`.
+   */
+  output: ExternalObject<NativeGraphOutput>
+  fileReferences: NxWorkspaceFilesExternals
+  /**
+   * What the next build of a daemon starts from; only a build without
+   * errors has one.
+   */
+  state?: ExternalObject<NativeGraphState>
+  /** The file map cache to persist; only a build without errors has one. */
+  fileMapCache?: ExternalObject<NativeFileMapCache>
+  configurationErrors: Array<import('../project-graph/build-project-graph-native').NativeConfigurationError>
+  errors: Array<import('../project-graph/build-project-graph-native').NativeProjectGraphError>
+}
+
+export interface NativeSerializedGraph {
+  projectGraph: string
+  sourceMaps: string
 }
 
 export interface NxConsoleStatusResponse {
@@ -1725,6 +1874,27 @@ export interface ProjectGraph {
  */
 export declare function projectGraphForHashing(graph: ExternalObject<DaemonProjectGraph>, executorProjects: Record<string, string>): ExternalObject<ProjectGraph>
 
+/**
+ * A watched graph's build. `revision` changes only when the graph is
+ * rebuilt; a change that leaves the files as they were keeps it. `build` is
+ * unset for the revision the caller already has.
+ */
+export interface ProjectGraphRevision {
+  revision: number
+  build?: NativeProjectGraphBuild
+}
+
+/**
+ * Where a watched graph stands: changed and rebuilding, or rebuilt for the
+ * files as of `generation`.
+ */
+export interface ProjectGraphStatus {
+  status: 'pending' | 'updated' | 'failed'
+  generation: number
+  /** Why the build failed, for `failed`. */
+  error?: string
+}
+
 /** Exactly one of `url`, `port` or `command` is set. */
 export interface ReadinessProbeConfig {
   url?: string
@@ -1737,6 +1907,11 @@ export interface ReadinessProbeConfig {
   interval?: number
 }
 
+/** `null` when the file is missing or unreadable. */
+export declare function readNativeFileMapCache(path: string): ExternalObject<NativeFileMapCache> | null
+
+export declare function readNativeSourceMaps(output: ExternalObject<NativeGraphOutput>): import('../project-graph/utils/project-configuration/source-maps').ConfigurationSourceMaps
+
 /**
  * The `files` (workspace-relative) that start with `#!`, each with its header
  * (see `read_shebang_header`), read in parallel and sorted by path. Files that
@@ -1744,6 +1919,12 @@ export interface ReadinessProbeConfig {
  * the root (rooted, drive-prefixed, or climbing with `..`).
  */
 export declare function readShebangHeaders(workspaceRoot: string, files: Array<string>): Array<ShebangFile>
+
+/**
+ * The JS file map of a workspace context's files, for callers that still
+ * read `getFileMap().fileMap`. Its files carry no `deps`.
+ */
+export declare function readWorkspaceFileMap(projectFiles: ExternalObject<Record<string, Array<FileData>>>, globalFiles: ExternalObject<Array<FileData>>): import('../config/project-graph').FileMap
 
 export interface RegisteredSyncGenerators {
   globalGenerators: Array<string>
@@ -1762,6 +1943,16 @@ export interface ResetConfigureAiAgentsStatusResponse {
  * deriving it.
  */
 export declare function resolveDaemonSocketPath(workspaceRoot: string, env?: Record<string, string> | undefined | null): SocketDirDetails
+
+/**
+ * A plugin JS resolved: its host's options, its position in nx.json
+ * `plugins`, and whether it is one of Nx's default plugins.
+ */
+export interface ResolvedPlugin {
+  options: NativePluginWorkerHostOptions
+  index?: number
+  isDefault: boolean
+}
 
 /** A forked task process's socket, in the daemon's per-run directory. */
 export declare function resolveForkedProcessSocketPath(workspaceRoot: string, id: string, env?: Record<string, string> | undefined | null): SocketDirDetails
@@ -1800,6 +1991,9 @@ export interface SelectAffectedTasksResponse {
   taskSelection: import('../tasks-runner/run-command').TaskSelection
   explanation?: import('../project-graph/affected/affected-reasons').InternedExplanation
 }
+
+/** The graph and source maps as `JSON.stringify` would write them. */
+export declare function serializeNativeGraph(output: ExternalObject<NativeGraphOutput>): NativeSerializedGraph
 
 export interface SetNxConsolePreferenceAndInstallResponse {
   installed: boolean
@@ -1865,6 +2059,13 @@ export interface SocketDirDetails {
   remedies: Array<string>
   /** Every refusal as one sentence, for `--verbose`. */
   refusalDetails?: string
+}
+
+/** A plugin worker a host started. */
+export interface SpawnedPluginWorker {
+  pid: number
+  name: string
+  index?: number
 }
 
 export declare const enum SupportedEditor {
@@ -2247,3 +2448,11 @@ export declare const enum WorkspaceErrors {
   ParseError = 'ParseError',
   Generic = 'Generic',
 }
+
+export declare function writeNativeFileMapCache(cache: ExternalObject<NativeFileMapCache>, path: string): void
+
+/**
+ * Writes the graph cache files from the serialized graph, off the JS
+ * thread. The file map is written only when a cache is given.
+ */
+export declare function writeNativeGraphCache(output: ExternalObject<NativeGraphOutput>, fileMapCache: ExternalObject<NativeFileMapCache> | null, paths: NativeGraphCachePaths, computedAt: number): Promise<void>

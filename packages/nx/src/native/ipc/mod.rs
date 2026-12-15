@@ -4,4 +4,6 @@
 pub mod decode;
 pub mod framing;
 pub mod message_pack;
+pub mod serde_value;
+pub mod sink_serializer;
 pub mod value;

@@ -1,9 +1,14 @@
-import type { PluginConfiguration } from '../../../config/nx-json';
+import type {
+  NxJsonConfiguration,
+  PluginConfiguration,
+} from '../../../config/nx-json';
 import { sandboxSocketHint } from '../../../daemon/sandbox-socket-hint';
 import { getPluginOsSocketPath } from '../../../daemon/socket-utils';
 import {
+  NativeCreateNodesPrefetch,
   NativePluginWorkerHost,
   PluginHostErrorCode,
+  type NativeGraphPlugin,
   type PluginWorkerLoadResult,
 } from '../../../native';
 import { getNxRequirePaths } from '../../../utils/installation-directory';
@@ -125,6 +130,35 @@ export class NativeIsolatedPlugin implements LoadedNxPlugin, IsolatedNxPlugin {
     };
   }
 
+  /** Starts this plugin's createNodes for a graph build to take. */
+  prefetchCreateNodes(
+    configFiles: string[],
+    nxJson: NxJsonConfiguration
+  ): NativeCreateNodesPrefetch {
+    return NativeCreateNodesPrefetch.start(
+      this.host,
+      configFiles,
+      nxJson,
+      workspaceRoot
+    );
+  }
+
+  /** The host and plugin the Rust graph build calls hooks through. */
+  graphPlugin(): {
+    host: NativePluginWorkerHost;
+    plugin: Omit<NativeGraphPlugin, 'isDefault' | 'createNodesFiles'>;
+  } {
+    return {
+      host: this.host,
+      plugin: {
+        name: this.name,
+        index: this.index,
+        hasCreateDependencies: !!this.createDependencies,
+        hasCreateMetadata: !!this.createMetadata,
+      },
+    };
+  }
+
   private setupHooks(loaded: PluginWorkerLoadResult): void {
     const self = this as {
       -readonly [K in keyof NativeIsolatedPlugin]: NativeIsolatedPlugin[K];
@@ -203,7 +237,7 @@ export class NativeIsolatedPlugin implements LoadedNxPlugin, IsolatedNxPlugin {
  * Rebuilds the error the TS host throws for the same failure. A value the
  * plugin threw passes through as the worker sent it.
  */
-function toPluginError(e: unknown): unknown {
+export function toPluginError(e: unknown): unknown {
   const { code, exitCode } = (e ?? {}) as {
     code?: unknown;
     exitCode?: number | null;

@@ -9,7 +9,7 @@ use crate::types::FileData;
 use crate::workspace::ignored_index::IgnoredIndexReader;
 use crate::workspace::types::{FileLocation, NxWorkspaceFiles, NxWorkspaceFilesExternals};
 
-pub(super) fn get_files(
+pub(crate) fn get_files(
     project_root_map: HashMap<String, String>,
     files: Vec<FileData>,
     ignored_index: Arc<IgnoredIndexReader>,

@@ -1,0 +1,88 @@
+//! A plugin's createNodes, started as soon as its worker loaded rather than
+//! once every plugin has: the graph build that follows takes the call's
+//! results in place of making it. The call opens the plugin's graph session,
+//! as a build's own createNodes would, so a prefetch the build does not take
+//! must be released.
+
+use futures::FutureExt;
+use futures::future::BoxFuture;
+use std::sync::{Arc, Mutex};
+use tokio::sync::oneshot;
+
+use super::PluginFailure;
+use super::hosted::failure;
+use crate::models::plugins::CreateNodesContext;
+use crate::plugins::isolation::host::PluginHost;
+use crate::plugins::isolation::lifecycle::{PluginHook, PluginPhase};
+use crate::project_graph::configuration::create_nodes::{NodesPlugin, PluginCreateNodesResults};
+
+pub type Call = oneshot::Receiver<std::result::Result<PluginCreateNodesResults, PluginFailure>>;
+
+/// Starts `host`'s createNodes on `config_files`.
+pub fn start(host: &PluginHost, config_files: Vec<String>, context: CreateNodesContext) -> Call {
+    let host = host.clone();
+    let (sender, call) = oneshot::channel();
+    tokio::spawn(async move {
+        let result = host
+            .create_nodes(config_files, context, false)
+            .await
+            .map(Option::unwrap_or_default)
+            .map_err(failure);
+        let _ = sender.send(result);
+    });
+    call
+}
+
+/// Closes the graph session a call opened, once the call settles.
+pub fn release(host: &PluginHost, call: Call) {
+    let host = host.clone();
+    tokio::spawn(async move {
+        let _ = call.await;
+        host.notify_phase_aborted(PluginPhase::Graph, PluginHook::CreateNodes);
+    });
+}
+
+/// Answers createNodes with the prefetched call, and calls the plugin again
+/// only if that call was already taken.
+pub struct PrefetchedNodes {
+    call: Arc<Mutex<Option<Call>>>,
+    fallback: Arc<dyn NodesPlugin>,
+}
+
+impl PrefetchedNodes {
+    pub fn new(call: Call, fallback: Arc<dyn NodesPlugin>) -> Self {
+        Self::shared(Arc::new(Mutex::new(Some(call))), fallback)
+    }
+
+    /// Answers with `call` unless another reader took it first.
+    pub fn shared(call: Arc<Mutex<Option<Call>>>, fallback: Arc<dyn NodesPlugin>) -> Self {
+        Self { call, fallback }
+    }
+}
+
+impl NodesPlugin for PrefetchedNodes {
+    fn name(&self) -> &str {
+        self.fallback.name()
+    }
+
+    fn index(&self) -> Option<u32> {
+        self.fallback.index()
+    }
+
+    fn create_nodes(
+        &self,
+        config_files: Vec<String>,
+    ) -> BoxFuture<'static, std::result::Result<PluginCreateNodesResults, PluginFailure>> {
+        let Some(call) = self.call.lock().unwrap().take() else {
+            return self.fallback.create_nodes(config_files);
+        };
+        async move {
+            call.await.unwrap_or_else(|_| {
+                Err(PluginFailure::Message(
+                    "The prefetched createNodes call did not finish".into(),
+                ))
+            })
+        }
+        .boxed()
+    }
+}

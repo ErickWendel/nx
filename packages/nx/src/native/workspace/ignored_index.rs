@@ -787,6 +787,7 @@ impl IgnoredIndex {
 /// owns the watch.
 pub(crate) type CatchUp = Arc<dyn Fn() + Send + Sync>;
 
+#[derive(Clone)]
 pub struct IgnoredIndexReader {
     index: Arc<IgnoredIndex>,
     catch_up: CatchUp,
