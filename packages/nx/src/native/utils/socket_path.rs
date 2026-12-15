@@ -400,7 +400,7 @@ fn absolute_under(root: &str, path: &str) -> PathBuf {
 /// Where Nx keeps per-workspace runtime state. Mirrors
 /// `utils/cache-directory.ts` — a Lerna repo that has not adopted `nx.json` is
 /// special-cased away from `.nx` so the directory does not appear unasked.
-pub(crate) fn workspace_data_directory(
+pub fn workspace_data_directory(
     workspace_root: &str,
     env: Option<&HashMap<String, String>>,
 ) -> PathBuf {
@@ -849,7 +849,7 @@ pub fn resolve_plugin_socket_path(
 /// A plugin worker's socket for a caller with no one to warn: a fallback
 /// directory is used as is, and anything else `adopt()` would throw on is an
 /// error naming why.
-pub(crate) fn plugin_socket_path(workspace_root: &str, id: String) -> Result<PathBuf, String> {
+pub fn plugin_socket_path(workspace_root: &str, id: String) -> Result<PathBuf, String> {
     match resolve_socket_path(SocketKind::Plugin(id), workspace_root, None) {
         Ok(resolution) if resolution.too_long => Err(format!(
             "{} is longer than {MAX_SOCKET_PATH} characters. Set NX_SOCKET_DIR to a shorter path.",

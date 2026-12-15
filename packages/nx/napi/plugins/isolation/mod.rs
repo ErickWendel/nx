@@ -11,26 +11,34 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
-use super::error::{Failure, PluginHostError, PluginHostErrorCode};
-use super::host::{
-    LogHandler, MESSAGE_TIMEOUT, NO_TIMEOUT, OutputHandler, OutputStream, PluginHost,
-    PluginHostHooks, PluginHostOptions, SpawnedHandler, WorkerTemplate,
-};
-use super::lifecycle::{PluginHook, PluginPhase};
-use super::messages::{
-    CreateNodesResults, MaybeStubbedPostTasksExecutionContext, PluginWorkerLoadResult,
-};
-use crate::ipc::framing::max_message_size;
-use crate::ipc::js::Js;
-use crate::ipc::value::DaemonValue;
-use crate::models::graph::ProjectGraph;
-use crate::models::nx_json::PluginConfiguration;
-use crate::models::plugins::{
+use error::PluginHostErrorCode;
+use indexmap::IndexMap;
+use messages::PluginWorkerLoadResult;
+use nx_core::daemon::messages::EmitLogLevel;
+use nx_core::ipc::framing::max_message_size;
+use nx_core::ipc::value::DaemonValue;
+use nx_core::models::graph::ProjectGraph;
+use nx_core::models::nx_json::PluginConfiguration;
+use nx_core::models::plugins::{
     CreateDependenciesContext, CreateMetadataContext, CreateNodesContext, PreTasksExecutionContext,
     ProjectsMetadata, RawProjectGraphDependency,
 };
-use crate::utils::socket_path::plugin_socket_path;
-use indexmap::IndexMap;
+use nx_core::plugins::isolation::error::{Failure, PluginHostError};
+use nx_core::plugins::isolation::host::{
+    LogHandler, MESSAGE_TIMEOUT, NO_TIMEOUT, OutputHandler, OutputStream, PluginHost,
+    PluginHostHooks, PluginHostOptions, SpawnedHandler, WorkerTemplate,
+};
+use nx_core::plugins::isolation::lifecycle::{PluginHook, PluginPhase};
+use nx_core::plugins::isolation::messages::{
+    CreateNodesResults, MaybeStubbedPostTasksExecutionContext,
+};
+use nx_core::utils::socket_path::plugin_socket_path;
+
+use crate::ipc::js::Js;
+
+pub mod error;
+pub mod lifecycle;
+pub mod messages;
 
 // Long enough to bridge two hook calls of one command, such as resolving a
 // local plugin and then building the graph.
@@ -111,9 +119,9 @@ impl NativePluginWorkerHost {
             on_log: on_log.map(|callback| {
                 Arc::new(move |level, message| {
                     let level: &str = match level {
-                        crate::daemon::messages::EmitLogLevel::Log => "log",
-                        crate::daemon::messages::EmitLogLevel::Warn => "warn",
-                        crate::daemon::messages::EmitLogLevel::Error => "error",
+                        EmitLogLevel::Log => "log",
+                        EmitLogLevel::Warn => "warn",
+                        EmitLogLevel::Error => "error",
                     };
                     callback.call(
                         PluginWorkerLog {
@@ -187,7 +195,7 @@ impl NativePluginWorkerHost {
 
     #[napi(ts_return_type = "Promise<PluginWorkerLoadResult>")]
     pub async fn load(&self) -> Result<Reply<PluginWorkerLoadResult>> {
-        Ok(Reply(self.host.load().await))
+        Ok(Reply(self.host.load().await.map(Into::into)))
     }
 
     #[napi(
@@ -344,7 +352,7 @@ impl<T: ToNapiValue> ToNapiValue for Reply<T> {
             Ok(value) => unsafe { T::to_napi_value(env, value) },
             Err(Failure::Host(error)) => Err(unsafe { host_error(env, &error)? }),
             Err(Failure::Worker(error)) => {
-                let value = unsafe { DaemonValue::to_napi_value(env, error)? };
+                let value = unsafe { Js(error).to_napi_value_inner(env)? };
                 Err(napi::Error::from(unsafe {
                     Unknown::from_napi_value(env, value)?
                 }))
@@ -356,7 +364,7 @@ impl<T: ToNapiValue> ToNapiValue for Reply<T> {
 /// An `Error` with the failure's code, and its exit when it has one.
 unsafe fn host_error(env: napi::sys::napi_env, error: &PluginHostError) -> Result<napi::Error> {
     use napi::sys;
-    let code: PluginHostErrorCode = error.code();
+    let code: PluginHostErrorCode = error.code().into();
     let code = unsafe { PluginHostErrorCode::to_napi_value(env, code)? };
     let message = unsafe { String::to_napi_value(env, error.to_string())? };
     let mut js_error = std::ptr::null_mut();
@@ -370,7 +378,7 @@ unsafe fn host_error(env: napi::sys::napi_env, error: &PluginHostError) -> Resul
             (c"signal", exit.signal.clone().map(DaemonValue::String)),
         ];
         for (name, value) in fields {
-            let value = unsafe { DaemonValue::to_napi_value(env, value.unwrap_or_default())? };
+            let value = unsafe { Js(value.unwrap_or_default()).to_napi_value_inner(env)? };
             check_status!(unsafe {
                 sys::napi_set_named_property(env, js_error, name.as_ptr(), value)
             })?;
