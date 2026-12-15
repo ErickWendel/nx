@@ -1,7 +1,6 @@
 use crate::glob::{NxGlobSet, build_glob_set};
 use crate::project_graph::types::{Project, ProjectGraph};
 use hashbrown::HashSet;
-use napi::bindgen_prelude::External;
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -127,18 +126,6 @@ pub fn find_unmatched_patterns<'a>(
         }
     }
     Ok(unmatched)
-}
-
-#[napi]
-pub fn unmatched_project_patterns(
-    project_graph: &External<Arc<ProjectGraph>>,
-    patterns: Vec<String>,
-) -> anyhow::Result<Vec<String>> {
-    let patterns: Vec<&str> = patterns.iter().map(String::as_str).collect();
-    Ok(find_unmatched_patterns(&patterns, project_graph)?
-        .into_iter()
-        .map(String::from)
-        .collect())
 }
 
 fn parse_string_pattern<'a>(
