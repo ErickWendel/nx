@@ -91,6 +91,12 @@ pub struct NativeIsolatedPluginClient {
     client: IsolatedPluginClient,
 }
 
+impl NativePluginWorkerHost {
+    pub(crate) fn plugin_host(&self) -> PluginHost {
+        self.host.clone()
+    }
+}
+
 #[napi]
 impl NativeIsolatedPluginClient {
     /// The environment is read here, on the JS thread.
