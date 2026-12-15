@@ -48,4 +48,13 @@ pub use nx_core as native;
 pub mod daemon;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod ipc;
+pub mod ide;
 pub mod plugins;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod metrics;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod pseudo_terminal;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod telemetry;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod tui;
