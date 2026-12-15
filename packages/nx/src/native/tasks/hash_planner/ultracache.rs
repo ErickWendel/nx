@@ -284,7 +284,7 @@ mod always_tests {
     };
     use crate::types::{DepsOutputsInput, FileSetInput, InputsInput, JsInputs, JsonInput, NxJson};
     use napi::Either;
-    use napi::bindgen_prelude::{Either9, External};
+    use napi::bindgen_prelude::Either9;
     use std::collections::HashMap;
     use std::sync::Arc;
 
@@ -382,11 +382,11 @@ mod always_tests {
         }
         HashPlanner::new(
             NxJson { named_inputs: None },
-            &External::new(Arc::new(ProjectGraph {
+            &Arc::new(ProjectGraph {
                 nodes,
                 dependencies,
                 external_nodes: HashMap::new(),
-            })),
+            }),
         )
     }
 
