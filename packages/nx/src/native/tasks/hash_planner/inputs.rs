@@ -560,8 +560,8 @@ impl HashPlanner {
 
     /// An `always` input is kept on purpose, so a pattern that selects nothing
     /// is a mistake (a typo, a renamed project) rather than an empty selection.
-    /// napi hands JavaScript only an `anyhow` error's outermost context, so the
-    /// task id goes in the message itself.
+    /// JavaScript sees only an `anyhow` error's outermost context, so the task
+    /// id goes in the message itself.
     fn ensure_every_pattern_matches(
         &self,
         task_id: &str,
@@ -694,7 +694,6 @@ mod tests {
     use crate::project_graph::types::{ExternalNode, Project, Target};
     use crate::tasks::hashers::FileSet;
     use crate::types::NxJson;
-    use napi::bindgen_prelude::External;
 
     #[test]
     fn token_resolution_escapes_the_substituted_root_and_name() {
@@ -842,10 +841,7 @@ mod tests {
                     ..Default::default()
                 },
             );
-            let planner = HashPlanner::new(
-                NxJson { named_inputs: None },
-                &External::new(Arc::new(graph)),
-            );
+            let planner = HashPlanner::new(NxJson { named_inputs: None }, &Arc::new(graph));
             let plans = planner
                 .get_plans_materialized(
                     vec!["c:check"],
@@ -952,10 +948,7 @@ mod tests {
                 "lib".into(),
                 lib_dependencies.iter().map(|dep| dep.to_string()).collect(),
             );
-            let planner = HashPlanner::new(
-                NxJson { named_inputs: None },
-                &External::new(Arc::new(graph)),
-            );
+            let planner = HashPlanner::new(NxJson { named_inputs: None }, &Arc::new(graph));
             let plans = planner
                 .get_plans_materialized(
                     vec!["app:build"],
@@ -990,7 +983,7 @@ mod nested_project_tests {
     use crate::project_graph::types::{Project, Target};
     use crate::test_utils::{excluding_unstable_files, including_unstable_files, task_graph};
     use crate::types::{FileSetInput, NxJson};
-    use napi::bindgen_prelude::{Either9, External};
+    use napi::bindgen_prelude::Either9;
 
     /// `gradle` holds `batch-runner`; only `gradle:build` declares inputs.
     fn planner() -> HashPlanner {
@@ -1037,10 +1030,7 @@ mod nested_project_tests {
                 .collect(),
             external_nodes: HashMap::new(),
         };
-        HashPlanner::new(
-            NxJson { named_inputs: None },
-            &External::new(Arc::new(graph)),
-        )
+        HashPlanner::new(NxJson { named_inputs: None }, &Arc::new(graph))
     }
 
     fn roots_of(instruction: &HashInstruction) -> Option<Vec<&str>> {
