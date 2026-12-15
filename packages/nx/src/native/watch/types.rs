@@ -92,7 +92,6 @@ pub(super) fn is_dir_from_kind(kind: &EventKind) -> Option<bool> {
     }
 }
 
-#[napi(string_enum)]
 #[derive(Debug, Clone, Copy)]
 pub enum EventType {
     #[allow(non_camel_case_types)]
@@ -108,7 +107,6 @@ pub enum EventType {
 }
 
 #[derive(Debug, Clone)]
-#[napi(object)]
 pub struct WatchEvent {
     pub path: String,
     pub r#type: EventType,

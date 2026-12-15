@@ -18,10 +18,10 @@ pub mod project_graph;
 pub mod tasks;
 #[cfg(test)]
 pub(crate) mod test_utils;
-mod types;
+pub mod types;
 pub mod ultracache;
 pub mod utils;
-mod walker;
+pub mod walker;
 pub mod workspace;
 
 mod config;

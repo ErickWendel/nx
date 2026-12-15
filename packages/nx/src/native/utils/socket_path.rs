@@ -445,7 +445,7 @@ fn socket_path_len(path: &Path) -> usize {
 /// belongs in and what it is called, so the whole path is built in one place
 /// and measured against `MAX_SOCKET_PATH` before anything tries to bind it.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) enum SocketKind {
+pub enum SocketKind {
     Daemon,
     /// A forked task process, which shares the daemon's per-run directory.
     ForkedProcess(String),
@@ -700,40 +700,18 @@ fn to_socket_path(path: &Path) -> PathBuf {
     }
 }
 
-/// One resolved socket location, and everything `daemon/tmp-dir.ts` needs to
-/// explain it. Every user-facing sentence is rendered on the TypeScript side,
-/// so this carries facts rather than prose.
-#[napi(object)]
 #[derive(Default)]
 pub struct SocketDirDetails {
-    /// The socket itself, which on Windows is a named pipe rather than a path.
     pub path: String,
-    /// The directory holding it, for the caller that deletes it on shutdown.
     pub dir: String,
-    /// Whether `path` exceeds what the platform will bind. Reported rather than
-    /// thrown because which advice is correct depends on the other fields.
     pub too_long: bool,
-    /// Set when `path` is a directory Nx refuses to *be* the socket directory:
-    /// `shared-with-other-users`, `nx-managed`, or `os-temp-root`. The caller
-    /// throws on it rather than using `path`.
     pub invalid_reason: Option<String>,
-    /// The preferred root that was skipped, when a later tier was used.
     pub demoted_from: Option<String>,
-    /// The default-root directory Nx tried before falling back, when there was
-    /// one.
     pub attempted_dir: Option<String>,
-    /// The `NX_SOCKET_DIR` that was refused, when that is why this is a
-    /// fallback. Tracked apart from the other reasons so a later length error
-    /// stops telling someone to shorten a directory refused for another one.
     pub refused_configured_dir: Option<String>,
-    /// Why that configured directory was refused.
     pub refusal_error: Option<String>,
-    /// Whether this landed in the workspace data dir, which the caller warns
-    /// about once per process.
     pub used_workspace_fallback: bool,
-    /// Deduplicated advice for the refusals collected along the way.
     pub remedies: Vec<String>,
-    /// Every refusal as one sentence, for `--verbose`.
     pub refusal_details: Option<String>,
 }
 
@@ -770,10 +748,12 @@ fn to_details(resolution: SocketDirResolution) -> SocketDirDetails {
     details
 }
 
-fn into_details(
-    result: Result<SocketDirResolution, SocketDirError>,
-) -> napi::Result<SocketDirDetails> {
-    match result {
+pub fn socket_dir_details(
+    kind: SocketKind,
+    workspace_root: &str,
+    env: Option<&HashMap<String, String>>,
+) -> anyhow::Result<SocketDirDetails> {
+    match resolve_socket_path(kind, workspace_root, env) {
         Ok(resolution) => Ok(to_details(resolution)),
         Err(SocketDirError::InvalidConfigured { dir, reason }) => Ok(SocketDirDetails {
             path: display(&dir),
@@ -794,56 +774,12 @@ fn into_details(
             let remedy = remedy_for(&refusal)
                 .map(|r| format!(" {r}"))
                 .unwrap_or_default();
-            Err(napi::Error::from_reason(format!(
+            Err(anyhow::anyhow!(
                 "Nx could not establish a socket directory: {}.{remedy}",
                 describe_refusal(&refusal)
-            )))
+            ))
         }
     }
-}
-
-/// The daemon's own socket. Per run — the directory name hashes the pid, and
-/// clients read the daemon's path back out of the process cache rather than
-/// deriving it.
-#[napi]
-pub fn resolve_daemon_socket_path(
-    workspace_root: String,
-    env: Option<HashMap<String, String>>,
-) -> napi::Result<SocketDirDetails> {
-    into_details(resolve_socket_path(
-        SocketKind::Daemon,
-        &workspace_root,
-        env.as_ref(),
-    ))
-}
-
-/// A forked task process's socket, in the daemon's per-run directory.
-#[napi]
-pub fn resolve_forked_process_socket_path(
-    workspace_root: String,
-    id: String,
-    env: Option<HashMap<String, String>>,
-) -> napi::Result<SocketDirDetails> {
-    into_details(resolve_socket_path(
-        SocketKind::ForkedProcess(id),
-        &workspace_root,
-        env.as_ref(),
-    ))
-}
-
-/// Plugin worker sockets get their own workspace-scoped directory rather than
-/// sitting in the shared system temp dir, which cannot be locked down.
-#[napi]
-pub fn resolve_plugin_socket_path(
-    workspace_root: String,
-    id: String,
-    env: Option<HashMap<String, String>>,
-) -> napi::Result<SocketDirDetails> {
-    into_details(resolve_socket_path(
-        SocketKind::Plugin(id),
-        &workspace_root,
-        env.as_ref(),
-    ))
 }
 
 /// A plugin worker's socket for a caller with no one to warn: a fallback
@@ -865,24 +801,6 @@ pub fn plugin_socket_path(workspace_root: &str, id: String) -> Result<PathBuf, S
             describe_refusal(&refusal)
         )),
     }
-}
-
-/// Where the Nx Console socket lives, for whoever binds or connects to it.
-///
-/// `env` is for callers that load a workspace `.env` into a copy rather than
-/// into their own environment, and `workspaceRoot` for callers that do not run
-/// inside the workspace — Nx Console is both, since it runs in the editor's
-/// extension host.
-#[napi]
-pub fn resolve_nx_console_socket_path(
-    workspace_root: String,
-    env: Option<HashMap<String, String>>,
-) -> napi::Result<SocketDirDetails> {
-    into_details(resolve_socket_path(
-        SocketKind::NxConsole,
-        &workspace_root,
-        env.as_ref(),
-    ))
 }
 
 #[cfg(test)]

@@ -2593,6 +2593,7 @@ dependencies = [
  "static_vcruntime",
  "strum 0.28.0",
  "tikv-jemallocator",
+ "tokio",
  "winres",
 ]
 
