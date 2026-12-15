@@ -48,3 +48,6 @@ pub mod glob;
 pub mod hasher;
 pub mod utils;
 pub mod walker;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod watch;
+pub mod workspace;

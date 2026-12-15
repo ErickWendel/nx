@@ -787,7 +787,6 @@ impl IgnoredIndex {
 /// owns the watch.
 pub(crate) type CatchUp = Arc<dyn Fn() + Send + Sync>;
 
-#[napi]
 pub struct IgnoredIndexReader {
     index: Arc<IgnoredIndex>,
     catch_up: CatchUp,
@@ -800,7 +799,7 @@ impl IgnoredIndexReader {
 
     /// A reader over an index nothing watches, for a hasher built without a
     /// context.
-    pub(crate) fn unwatched() -> Self {
+    pub fn unwatched() -> Self {
         Self::new(Arc::new(IgnoredIndex::new(None)), Arc::new(|| {}))
     }
 
