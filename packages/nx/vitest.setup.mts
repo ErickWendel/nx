@@ -117,10 +117,7 @@ vi.doMock(workspaceContextPath, async () => {
           externalReferences: {},
         })
     ),
-    getNxWorkspaceFileReferencesFromContext: guarded(
-      'getNxWorkspaceFileReferencesFromContext',
-      () => Promise.resolve(null)
-    ),
+    getReadyWorkspaceContext: realFn('getReadyWorkspaceContext'),
     globWithWorkspaceContext: guarded('globWithWorkspaceContext', () =>
       Promise.resolve([])
     ),
@@ -188,7 +185,6 @@ vi.doMock(workspaceContextPath, async () => {
     ),
     updateFilesInContext: realFn('updateFilesInContext'),
     updateProjectFiles: realFn('updateProjectFiles'),
-    updateProjectFileReferences: realFn('updateProjectFileReferences'),
     resetWorkspaceContext: realFn('resetWorkspaceContext'),
   };
 });
