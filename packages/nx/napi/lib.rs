@@ -46,3 +46,5 @@ pub use nx_core as native;
 
 #[cfg(not(target_arch = "wasm32"))]
 mod pseudo_terminal;
+#[cfg(not(target_arch = "wasm32"))]
+mod tui;
