@@ -1257,7 +1257,7 @@ mod test {
         ];
         for &(outputs, files) in cases {
             let temp = TempDir::new().unwrap();
-            let mut cache = cache_in(&temp);
+            let cache = cache_in(&temp);
             let hash = "1".to_string();
             record_task(&cache, &hash);
             let built = b"built";
@@ -1409,7 +1409,7 @@ mod test {
     #[test]
     fn put_does_not_read_an_output_through_a_link() {
         let temp = TempDir::new().unwrap();
-        let mut cache = cache_in(&temp);
+        let cache = cache_in(&temp);
         record_task(&cache, "1");
         let elsewhere = temp.path().join("elsewhere");
         create_dir_all(elsewhere.join("api")).unwrap();
@@ -1504,7 +1504,7 @@ mod test {
     #[test]
     fn a_task_with_no_outputs_still_hits() {
         let temp = TempDir::new().unwrap();
-        let mut cache = cache_in(&temp);
+        let cache = cache_in(&temp);
         // `put` creates the directory whether or not anything is copied into
         // it, so the directory check cannot turn these into misses.
         record_task(&cache, "1");
@@ -1836,7 +1836,7 @@ mod test {
     /// Stores a build of `web` whose `.next/cache` is excluded, and returns
     /// the cache with its artifact directory.
     fn put_next_build(temp: &TempDir) -> (NxCache, PathBuf) {
-        let mut cache = cache_in(temp);
+        let cache = cache_in(temp);
         let next = cache.workspace_root.join("web/.next");
         create_dir_all(next.join("cache/webpack")).unwrap();
         write(next.join("BUILD_ID"), b"1").unwrap();
@@ -1910,7 +1910,7 @@ mod test {
     #[test]
     fn apply_remote_cache_results_strips_queries_and_clipboard_writes_from_terminal_output() {
         let temp = TempDir::new().unwrap();
-        let mut cache = cache_in(&temp);
+        let cache = cache_in(&temp);
         record_task(&cache, "1");
         let outputs_path = temp.path().join("cache/1");
         create_dir_all(&outputs_path).unwrap();
