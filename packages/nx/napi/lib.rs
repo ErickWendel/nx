@@ -43,3 +43,7 @@ fn register_jemalloc_fork_handlers() {
 }
 
 pub use nx_core as native;
+
+pub mod glob;
+pub mod hasher;
+pub mod walker;
