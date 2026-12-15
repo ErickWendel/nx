@@ -28,14 +28,14 @@ use nx_core::daemon_environment::{daemon_env, daemon_spawn_env};
 use nx_core::ipc::framing::{describe_tail, deserialize, max_message_size};
 use nx_core::ipc::value::DaemonValue;
 use nx_core::project_graph::types::ProjectGraph;
-use nx_core::tasks::types::TaskTarget;
 use nx_core::utils::native_experiment::native_experiment_enabled;
 use nx_core::utils::socket_path::workspace_data_directory;
-use nx_core::workspace::outputs_tracking::TaskOutputs;
 
 use crate::ipc::js::Js;
 use crate::ipc::to_js::payload_to_js;
 use crate::ipc::value::type_of;
+use crate::tasks::types::TaskTarget;
+use crate::workspace::outputs_tracking::TaskOutputs;
 
 pub mod messages;
 
@@ -243,7 +243,9 @@ impl NativeDaemonClient {
     #[napi(ts_return_type = "Promise<void>")]
     pub async fn record_outputs_hash_batch(&self, entries: Vec<TaskOutputs>) -> Result<Reply<()>> {
         self.call_value(
-            DaemonRequest::RecordOutputsHashBatch { data: entries },
+            DaemonRequest::RecordOutputsHashBatch {
+                data: entries.into_iter().map(Into::into).collect(),
+            },
             None,
         )
         .await
@@ -256,7 +258,9 @@ impl NativeDaemonClient {
         entries: Vec<TaskOutputs>,
     ) -> Result<Reply<Payload>> {
         self.call_value(
-            DaemonRequest::OutputsHashesMatchBatch { data: entries },
+            DaemonRequest::OutputsHashesMatchBatch {
+                data: entries.into_iter().map(Into::into).collect(),
+            },
             None,
         )
         .await
@@ -358,8 +362,13 @@ impl NativeDaemonClient {
         &self,
         targets: Vec<TaskTarget>,
     ) -> Result<Reply<Payload>> {
-        self.call_value(DaemonRequest::GetEstimatedTaskTimings { targets }, None)
-            .await
+        self.call_value(
+            DaemonRequest::GetEstimatedTaskTimings {
+                targets: targets.into_iter().map(Into::into).collect(),
+            },
+            None,
+        )
+        .await
     }
 
     #[napi(ts_return_type = "Promise<void>")]

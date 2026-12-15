@@ -371,8 +371,7 @@ mod plan_memo_tests {
     use super::*;
     use crate::project_graph::types::{Project, Target};
     use crate::test_utils::task_graph;
-    use crate::types::DepsOutputsInput;
-    use napi::bindgen_prelude::Either9;
+    use crate::types::{DepsOutputsInput, JsInputs};
 
     /// `app:build` reads `lib:build`'s outputs, so its plan embeds them.
     fn planner() -> HashPlanner {
@@ -391,15 +390,18 @@ mod plan_memo_tests {
             nodes: HashMap::from([
                 (
                     "lib".into(),
-                    project("libs/lib", vec![Either9::B("{projectRoot}/**/*".into())]),
+                    project(
+                        "libs/lib",
+                        vec![JsInputs::String("{projectRoot}/**/*".into())],
+                    ),
                 ),
                 (
                     "app".into(),
                     project(
                         "apps/app",
                         vec![
-                            Either9::B("{projectRoot}/**/*".into()),
-                            Either9::G(DepsOutputsInput {
+                            JsInputs::String("{projectRoot}/**/*".into()),
+                            JsInputs::DepsOutputs(DepsOutputsInput {
                                 dependent_tasks_output_files: "**/*.js".into(),
                                 transitive: None,
                             }),
@@ -473,8 +475,7 @@ mod continuous_inputs_tests {
     use super::*;
     use crate::project_graph::types::{Project, Target};
     use crate::test_utils::{edges_to, task_graph};
-    use crate::types::DepsOutputsInput;
-    use napi::bindgen_prelude::Either9;
+    use crate::types::{DepsOutputsInput, JsInputs};
 
     fn planner() -> HashPlanner {
         let project = |root: &str, target: &str, inputs| Project {
@@ -488,7 +489,7 @@ mod continuous_inputs_tests {
             )]),
             ..Default::default()
         };
-        let files = || Either9::B("{projectRoot}/**/*".into());
+        let files = || JsInputs::String("{projectRoot}/**/*".into());
         let graph = ProjectGraph {
             nodes: HashMap::from([
                 ("e2e".into(), project("apps/e2e", "e2e", vec![files()])),
@@ -499,7 +500,7 @@ mod continuous_inputs_tests {
                         "serve",
                         vec![
                             files(),
-                            Either9::G(DepsOutputsInput {
+                            JsInputs::DepsOutputs(DepsOutputsInput {
                                 dependent_tasks_output_files: "**/*.js".into(),
                                 transitive: None,
                             }),

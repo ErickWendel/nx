@@ -342,8 +342,7 @@ mod tests {
     fn a_named_input_of_only_negations_selects_the_task_and_its_dependents() {
         use crate::project_graph::types::{Project, ProjectGraph, Target};
         use crate::tasks::hash_planner::HashPlanner;
-        use crate::types::NxJson;
-        use napi::bindgen_prelude::Either9;
+        use crate::types::{JsInputs, NxJson};
         use std::collections::HashMap;
         use std::sync::Arc;
 
@@ -351,14 +350,14 @@ mod tests {
             root: root.into(),
             named_inputs: Some(HashMap::from([(
                 "production".into(),
-                vec![Either9::B("!{projectRoot}/**/*.spec.ts".into())],
+                vec![JsInputs::String("!{projectRoot}/**/*.spec.ts".into())],
             )])),
             targets: HashMap::from([(
                 "build".into(),
                 Target {
                     inputs: Some(vec![
-                        Either9::B("production".into()),
-                        Either9::B("^production".into()),
+                        JsInputs::String("production".into()),
+                        JsInputs::String("^production".into()),
                     ]),
                     ..Default::default()
                 },

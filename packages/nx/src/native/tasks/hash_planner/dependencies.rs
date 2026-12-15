@@ -653,7 +653,6 @@ mod tests {
 
     fn mixed_cycle_planner(with_outputs: bool) -> HashPlanner {
         use crate::types::{DepsOutputsInput, JsInputs};
-        use napi::bindgen_prelude::Either9;
         let edges = [
             ("app", vec!["cycle-a", "cycle-b", "branch", "leaf"]),
             ("cycle-a", vec!["cycle-b", "branch"]),
@@ -666,9 +665,9 @@ mod tests {
         let nodes = edges
             .iter()
             .map(|(name, _)| {
-                let mut prod: Vec<JsInputs> = vec![Either9::B("{projectRoot}/prod".into())];
+                let mut prod: Vec<JsInputs> = vec![JsInputs::String("{projectRoot}/prod".into())];
                 if with_outputs && *name == "leaf" {
-                    prod.push(Either9::G(DepsOutputsInput {
+                    prod.push(JsInputs::DepsOutputs(DepsOutputsInput {
                         dependent_tasks_output_files: "**/*.js".into(),
                         transitive: Some(true),
                     }));
@@ -679,15 +678,18 @@ mod tests {
                         root: name.to_string(),
                         named_inputs: Some(HashMap::from([
                             ("prod".into(), prod),
-                            ("spec".into(), vec![Either9::B("{projectRoot}/spec".into())]),
+                            (
+                                "spec".into(),
+                                vec![JsInputs::String("{projectRoot}/spec".into())],
+                            ),
                         ])),
                         targets: HashMap::from([(
                             "build".into(),
                             Target {
                                 inputs: Some(vec![
-                                    Either9::B("default".into()),
-                                    Either9::B("^prod".into()),
-                                    Either9::B("^spec".into()),
+                                    JsInputs::String("default".into()),
+                                    JsInputs::String("^prod".into()),
+                                    JsInputs::String("^spec".into()),
                                 ]),
                                 ..Default::default()
                             },
