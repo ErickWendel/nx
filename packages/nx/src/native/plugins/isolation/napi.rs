@@ -20,16 +20,16 @@ use super::lifecycle::{PluginHook, PluginPhase};
 use super::messages::{
     CreateNodesResults, MaybeStubbedPostTasksExecutionContext, PluginWorkerLoadResult,
 };
-use crate::native::ipc::framing::max_message_size;
-use crate::native::ipc::js::Js;
-use crate::native::ipc::value::DaemonValue;
-use crate::native::models::graph::ProjectGraph;
-use crate::native::models::nx_json::PluginConfiguration;
-use crate::native::models::plugins::{
+use crate::ipc::framing::max_message_size;
+use crate::ipc::js::Js;
+use crate::ipc::value::DaemonValue;
+use crate::models::graph::ProjectGraph;
+use crate::models::nx_json::PluginConfiguration;
+use crate::models::plugins::{
     CreateDependenciesContext, CreateMetadataContext, CreateNodesContext, PreTasksExecutionContext,
     ProjectsMetadata, RawProjectGraphDependency,
 };
-use crate::native::utils::socket_path::plugin_socket_path;
+use crate::utils::socket_path::plugin_socket_path;
 use indexmap::IndexMap;
 
 // Long enough to bridge two hook calls of one command, such as resolving a
@@ -111,9 +111,9 @@ impl NativePluginWorkerHost {
             on_log: on_log.map(|callback| {
                 Arc::new(move |level, message| {
                     let level: &str = match level {
-                        crate::native::daemon::messages::EmitLogLevel::Log => "log",
-                        crate::native::daemon::messages::EmitLogLevel::Warn => "warn",
-                        crate::native::daemon::messages::EmitLogLevel::Error => "error",
+                        crate::daemon::messages::EmitLogLevel::Log => "log",
+                        crate::daemon::messages::EmitLogLevel::Warn => "warn",
+                        crate::daemon::messages::EmitLogLevel::Error => "error",
                     };
                     callback.call(
                         PluginWorkerLog {

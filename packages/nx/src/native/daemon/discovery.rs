@@ -80,7 +80,7 @@ pub async fn dial(socket_path: &Path) -> Result<Stream> {
 
 #[cfg(unix)]
 fn judge_socket_dir(socket_path: &Path) -> Result<()> {
-    use crate::native::utils::owned_dir::{
+    use crate::utils::owned_dir::{
         DirRefusal, describe_refusal, is_owned_private_dir, is_safe_ancestry,
     };
 

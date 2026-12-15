@@ -1,5 +1,5 @@
-use crate::native::glob::{NxGlobSet, build_glob_set};
-use crate::native::project_graph::types::{Project, ProjectGraph};
+use crate::glob::{NxGlobSet, build_glob_set};
+use crate::project_graph::types::{Project, ProjectGraph};
 use hashbrown::HashSet;
 use napi::bindgen_prelude::External;
 use std::collections::HashMap;

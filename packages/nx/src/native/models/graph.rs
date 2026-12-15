@@ -1,7 +1,7 @@
 use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
 
-use crate::native::ipc::value::DaemonValue;
+use crate::ipc::value::DaemonValue;
 
 use super::project::ProjectConfiguration;
 

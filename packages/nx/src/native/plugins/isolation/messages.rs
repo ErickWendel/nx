@@ -8,10 +8,10 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use crate::native::ipc::value::DaemonValue;
-use crate::native::models::graph::ProjectGraph;
-use crate::native::models::nx_json::PluginConfiguration;
-use crate::native::models::plugins::{
+use crate::ipc::value::DaemonValue;
+use crate::models::graph::ProjectGraph;
+use crate::models::nx_json::PluginConfiguration;
+use crate::models::plugins::{
     CreateDependenciesContext, CreateMetadataContext, CreateNodesContext, CreateNodesResult,
     PostTasksExecutionContext, PreTasksExecutionContext, ProjectsMetadata,
     RawProjectGraphDependency,
@@ -188,7 +188,7 @@ pub struct ResultFrame {
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct EmitLog {
     #[serde(default)]
-    pub level: crate::native::daemon::messages::EmitLogLevel,
+    pub level: crate::daemon::messages::EmitLogLevel,
     #[serde(default)]
     pub message: String,
 }

@@ -1,6 +1,6 @@
-use crate::native::project_graph::types::{Project, ProjectGraph};
-use crate::native::tasks::types::Task;
-use crate::native::types::{Input, JsInputs, NxJson};
+use crate::project_graph::types::{Project, ProjectGraph};
+use crate::tasks::types::Task;
+use crate::types::{Input, JsInputs, NxJson};
 use std::collections::HashMap;
 
 #[derive(Debug)]

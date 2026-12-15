@@ -1,7 +1,7 @@
 use napi::bindgen_prelude::External;
 use std::sync::Arc;
 
-use crate::native::project_graph::types::ProjectGraph;
+use crate::project_graph::types::ProjectGraph;
 
 #[napi]
 /// Transfer the project graph from the JS world to the Rust world, so that we can pass the project graph via memory quicker
