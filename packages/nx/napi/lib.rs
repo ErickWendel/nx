@@ -44,11 +44,12 @@ fn register_jemalloc_fork_handlers() {
 
 pub use nx_core as native;
 
+pub mod ide;
 #[cfg(not(target_arch = "wasm32"))]
-mod metrics;
+pub mod metrics;
 #[cfg(not(target_arch = "wasm32"))]
-mod pseudo_terminal;
+pub mod pseudo_terminal;
 #[cfg(not(target_arch = "wasm32"))]
-mod telemetry;
+pub mod telemetry;
 #[cfg(not(target_arch = "wasm32"))]
-mod tui;
+pub mod tui;
