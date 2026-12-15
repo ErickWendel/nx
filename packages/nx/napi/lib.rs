@@ -43,3 +43,6 @@ fn register_jemalloc_fork_handlers() {
 }
 
 pub use nx_core as native;
+
+#[cfg(not(target_arch = "wasm32"))]
+mod pseudo_terminal;
