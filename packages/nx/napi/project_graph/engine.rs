@@ -164,13 +164,14 @@ impl WorkspaceContext {
         let read_inputs = Arc::new(read_inputs);
         let read = Arc::new(move || {
             let callback = Arc::clone(&read_inputs);
+            // Kept as `napi::Error`, so a rejection reaches JS as the value thrown.
             async move {
                 Ok(callback
                     .call_async(())
                     .await
-                    .map_err(|e| anyhow::anyhow!(e.to_string()))?
+                    .map_err(anyhow::Error::new)?
                     .await
-                    .map_err(|e| anyhow::anyhow!(e.to_string()))?
+                    .map_err(anyhow::Error::new)?
                     .0)
             }
             .boxed()
@@ -245,7 +246,7 @@ impl WorkspaceContext {
                     &on_plugins_ready,
                 )
                 .await
-                .map_err(|e| Error::from_reason(e.to_string()))?;
+                .map_err(js_error)?;
             Ok(project_graph_build(&built))
         })?;
         Ok(unsafe { static_promise(promise) })
@@ -355,6 +356,14 @@ impl WorkspaceContext {
         engine.stop();
         napi::bindgen_prelude::spawn(async move { engine.dispose_plugins().await });
     }
+}
+
+/// The JS error a callback rejected with, as it was thrown; any other failure
+/// as a new error.
+fn js_error(error: anyhow::Error) -> Error {
+    error
+        .downcast::<Error>()
+        .unwrap_or_else(|error| Error::from_reason(error.to_string()))
 }
 
 /// # Safety
