@@ -147,13 +147,13 @@ impl GraphEngine {
         self.watch.started.load(Ordering::SeqCst)
     }
 
-    /// Reports statuses to `on_status`. Returns whether the watch was not
-    /// started before, so the caller starts its recompute.
     /// Reports each watched build's progress to `progress`.
     pub fn set_progress(&self, progress: Arc<dyn BuildProgress>) {
         *self.watch.progress.lock().unwrap() = Some(progress);
     }
 
+    /// Reports statuses to `on_status`. Returns whether the watch was not
+    /// started before, so the caller starts its recompute.
     pub fn start_watch(&self, on_status: OnStatus) -> bool {
         *self.watch.on_status.lock().unwrap() = Some(on_status);
         !self.watch.started.swap(true, Ordering::SeqCst)
@@ -350,12 +350,12 @@ impl GraphEngine {
         self.watch.settled.notify_waiters();
     }
 
-    /// Stops the plugin workers.
     /// The plugins the last build loaded, for the task execution hooks.
     pub async fn plugins(&self) -> Option<Arc<super::registry::LoadedPlugins>> {
         self.registry.loaded().await
     }
 
+    /// Stops the plugin workers.
     pub async fn dispose_plugins(&self) {
         self.registry.dispose().await;
     }
