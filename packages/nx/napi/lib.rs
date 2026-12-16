@@ -1,3 +1,5 @@
+#![deny(clippy::disallowed_types)]
+#![deny(clippy::disallowed_methods)]
 #[macro_use]
 extern crate napi_derive;
 

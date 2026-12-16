@@ -18,7 +18,8 @@ use crate::project_graph::configuration::create_nodes::{NodesPlugin, PluginCreat
 
 pub type Call = oneshot::Receiver<std::result::Result<PluginCreateNodesResults, PluginFailure>>;
 
-/// Starts `host`'s createNodes on `config_files`.
+/// Starts `host`'s createNodes on `config_files`. Callers must be inside a
+/// Tokio runtime.
 pub fn start(host: &PluginHost, config_files: Vec<String>, context: CreateNodesContext) -> Call {
     let host = host.clone();
     let (sender, call) = oneshot::channel();
@@ -33,7 +34,8 @@ pub fn start(host: &PluginHost, config_files: Vec<String>, context: CreateNodesC
     call
 }
 
-/// Closes the graph session a call opened, once the call settles.
+/// Closes the graph session a call opened, once the call settles. Callers
+/// must be inside a Tokio runtime.
 pub fn release(host: &PluginHost, call: Call) {
     let host = host.clone();
     tokio::spawn(async move {
