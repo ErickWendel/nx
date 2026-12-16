@@ -5,7 +5,8 @@ auth:
   htpasswd:
     file: ./htpasswd
 
-max_body_size: 20mb
+# Locally published nx tarballs carry their native binaries.
+max_body_size: 100mb
 
 # Loads the middleware below from ./plugins/verdaccio-<name>
 plugins: ./plugins
