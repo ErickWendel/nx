@@ -91,12 +91,6 @@ pub struct NativeIsolatedPluginClient {
     client: IsolatedPluginClient,
 }
 
-impl NativeIsolatedPluginClient {
-    pub(crate) fn plugin_client(&self) -> IsolatedPluginClient {
-        self.client.clone()
-    }
-}
-
 #[napi]
 impl NativeIsolatedPluginClient {
     /// The environment is read here, on the JS thread.
@@ -279,7 +273,7 @@ impl<T: ToNapiValue> ToNapiValue for Reply<T> {
 }
 
 /// An `Error` with the failure's code, and its exit when it has one.
-unsafe fn client_error(
+pub(crate) unsafe fn client_error(
     env: napi::sys::napi_env,
     error: &IsolatedPluginClientError,
 ) -> Result<napi::Error> {

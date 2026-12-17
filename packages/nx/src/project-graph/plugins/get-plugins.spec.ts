@@ -238,8 +238,8 @@ describe('getPluginsSeparated', () => {
       offerDefaultPluginsCreateNodes(handoff);
       finishLoading('test-a');
 
-      expect((await first).createNodesHandoff).toBe(handoff);
-      expect((await second).createNodesHandoff).toBe(handoff);
+      expect((await first).defaultPluginsCreateNodes).toBe(handoff);
+      expect((await second).defaultPluginsCreateNodes).toBe(handoff);
       expect(handoff.release).not.toHaveBeenCalled();
     });
 
@@ -252,7 +252,7 @@ describe('getPluginsSeparated', () => {
 
       const cached = await getPluginsSeparated({ plugins: ['test-a'] });
 
-      expect(cached.createNodesHandoff).toBeUndefined();
+      expect(cached.defaultPluginsCreateNodes).toBeUndefined();
       expect(handoff.release).toHaveBeenCalled();
     });
 
@@ -263,7 +263,7 @@ describe('getPluginsSeparated', () => {
       const load = getPluginsSeparated({ plugins: ['test-a'] });
       finishLoading('test-a');
 
-      expect((await load).createNodesHandoff).toBeUndefined();
+      expect((await load).defaultPluginsCreateNodes).toBeUndefined();
       expect(handoff.release).toHaveBeenCalled();
     });
 
