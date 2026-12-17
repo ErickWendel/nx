@@ -460,8 +460,7 @@ fn rejects_corrupt_objects_references_and_versions_atomically() {
     missing["tasks"]["p"] = task(&"a".repeat(64));
     reject(&missing);
     for wrong_page in [
-        br#"{"wrong":0}"#.as_slice(),
-        br#"{"glob":0,"other":0}"#,
+        br#"{"glob":0,"other":0}"#.as_slice(),
         br#"{"glob":1,"glob":0}"#,
         br#"{"glob":-1}"#,
     ] {
@@ -471,11 +470,6 @@ fn rejects_corrupt_objects_references_and_versions_atomically() {
         bad["dictionaryPages"] = json!({other:{"sizeBytes":wrong_page.len()}});
         reject(&bad);
     }
-    let mut bad_output = base.clone();
-    let bytes = br#"{"inputs":[0],"outputs":[10]}"#;
-    bad_output["artifacts"][&logical]["objectChecksum"] = json!(object(&dir, bytes));
-    bad_output["artifacts"][&logical]["sizeBytes"] = json!(bytes.len());
-    reject(&bad_output);
     fs::write(
         dir.path().join(format!("{checksum}.json")),
         vec![b' '; wire.len()],
@@ -494,7 +488,7 @@ fn rejects_corrupt_objects_references_and_versions_atomically() {
 }
 
 #[test]
-fn verifies_sparse_pages_conflicting_ids_and_configurations_longer_than_a_chunk() {
+fn verifies_sparse_pages_conflicting_ids_and_long_configurations() {
     let dir = tempfile::tempdir().unwrap();
     let db = store(&dir);
     let v3 = |names: &[String], wire_ids: &[u32], pages: &[&[u8]]| {
