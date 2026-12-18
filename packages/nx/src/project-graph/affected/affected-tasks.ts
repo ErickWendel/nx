@@ -451,7 +451,7 @@ async function matchAffectedTasks(
           taskGraph,
           dependencyOverrides,
           initial,
-          new Set(keep)
+          kept
         ) ??
         pruneToSelectedTasks(
           createTaskGraph(
