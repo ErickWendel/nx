@@ -418,7 +418,7 @@ async function matchAffectedTasks(
     }
   }
   const kept = new Set(keep);
-  const skippedTaskIds = [...runnable].filter((id) => !kept.has(id)).sort();
+  const skippedTaskIds = [...runnable].filter((id) => !kept.has(id));
   const ultracacheSkippedTaskIds = ultracacheConfigurations
     ? buildUltracacheOverrides(
         projectGraph,

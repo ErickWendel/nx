@@ -33,11 +33,7 @@ export type TasksRunner<T = unknown> = (
     daemon?: DaemonClient;
     /** Tasks hashed only once the tasks they read outputs from have run. */
     hashingDeferredTaskIds?: ReadonlySet<string>;
-    /**
-     * Every task `nx affected` selection dropped. Empty when nothing was, unset
-     * for other commands and for project-level affected. These tasks are not in
-     * `taskGraph` and get no result, unlike tasks with the `skipped` status.
-     */
+    /** Tasks task-level `nx affected` dropped before running. Empty if none, unset otherwise. */
     skippedTaskIds?: ReadonlySet<string>;
     /**
      * The dropped tasks hashed from an Ultracache configuration.
