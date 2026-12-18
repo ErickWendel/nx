@@ -1155,7 +1155,7 @@ describe('selection with Ultracache configurations', () => {
     });
   });
 
-  it('reports nothing skipped without configurations', async () => {
+  it('reports nothing skipped by Ultracache without configurations', async () => {
     const result = await computeAffectedTasks({
       projectGraph: graph(),
       nxJson: {
